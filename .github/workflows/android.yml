@@ -1,0 +1,46 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3  # installs cmdline tools + adds to PATH
+        # ref: https://github.com/android-actions/setup-android
+
+      - name: Install required SDK packages
+        run: |
+          sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          yes | sdkmanager --licenses
+        # ref: https://developer.android.com/tools/sdkmanager
+
+      - name: Point Gradle to SDK
+        run: echo "sdk.dir=${ANDROID_HOME}" > local.properties
+
+      - name: Install Gradle 8.9 (no wrapper needed)
+        run: |
+          curl -sL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
+          unzip -q gradle.zip
+          echo "${{ github.workspace }}/gradle-8.9/bin" >> $GITHUB_PATH
+
+      - name: Build debug APK
+        run: gradle assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pong-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
